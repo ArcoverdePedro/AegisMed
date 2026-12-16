@@ -14,7 +14,6 @@ from ..models import Drug, MedicationRequest, MedicationRequestItem
 from ..services import (
     add_medication_request_item,
     create_medication_request,
-    remove_medication_request_item,
     submit_medication_request,
 )
 
@@ -102,25 +101,6 @@ class PrescriptionAuditActorTests(TestCase):
             LogEntry.Action.CREATE,
         )
 
-        removed_item = self._add_item(request, sequence=1)
-        removed_item_id = removed_item.pk
-        self.assert_action_actor(
-            MedicationRequestItem,
-            removed_item_id,
-            LogEntry.Action.CREATE,
-        )
-
-        remove_medication_request_item(
-            request_id=request.pk,
-            item_id=removed_item_id,
-            actor=self.prescriber,
-        )
-        self.assert_action_actor(
-            MedicationRequestItem,
-            removed_item_id,
-            LogEntry.Action.DELETE,
-        )
-
         submitted_item = self._add_item(request, sequence=1)
         self.assert_action_actor(
             MedicationRequestItem,
@@ -139,8 +119,6 @@ class PrescriptionAuditActorTests(TestCase):
             LogEntry.Action.UPDATE,
         )
 
-        self.assertFalse(MedicationRequestItem.objects.filter(pk=removed_item_id).exists())
-
     def test_prescription_service_actor_context_does_not_leak_between_writes(self):
         request = create_medication_request(
             encounter_id=self.encounter.pk,
@@ -148,18 +126,9 @@ class PrescriptionAuditActorTests(TestCase):
         )
         self._assert_next_direct_write_is_unattributed("RX-AUDIT-SCOPE-REQUEST")
 
-        item = self._add_item(request, sequence=1)
+        self._add_item(request, sequence=1)
         self._assert_next_direct_write_is_unattributed("RX-AUDIT-SCOPE-ITEM-CREATE")
 
-        item_id = item.pk
-        remove_medication_request_item(
-            request_id=request.pk,
-            item_id=item_id,
-            actor=self.prescriber,
-        )
-        self._assert_next_direct_write_is_unattributed("RX-AUDIT-SCOPE-ITEM-DELETE")
-
-        self._add_item(request, sequence=1)
         submit_medication_request(
             request_id=request.pk,
             actor=self.prescriber,

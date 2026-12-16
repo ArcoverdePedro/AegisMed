@@ -1,11 +1,7 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 
-from .catalog_services import (
-    CatalogStateError,
-    set_dose_rule_reference_active,
-    set_interaction_reference_active,
-)
+from .catalog_services import CatalogStateError, set_reference_active
 from .models import DoseRule, Interaction
 from .permissions import can_manage_reference_data
 
@@ -40,7 +36,7 @@ class GovernedReferenceAdmin(admin.ModelAdmin):
         rejected = 0
         for obj in queryset:
             try:
-                self.set_reference_active(obj=obj, actor=request.user, active=active)
+                set_reference_active(type(obj), pk=obj.pk, actor=request.user, active=active)
             except (CatalogStateError, ValidationError):
                 rejected += 1
                 continue
@@ -98,13 +94,6 @@ class InteractionAdmin(GovernedReferenceAdmin):
         "reference_version",
     )
 
-    def set_reference_active(self, *, obj, actor, active):
-        return set_interaction_reference_active(
-            interaction_id=obj.pk,
-            actor=actor,
-            active=active,
-        )
-
 
 @admin.register(DoseRule)
 class DoseRuleAdmin(GovernedReferenceAdmin):
@@ -138,10 +127,3 @@ class DoseRuleAdmin(GovernedReferenceAdmin):
         "reference_source",
         "reference_version",
     )
-
-    def set_reference_active(self, *, obj, actor, active):
-        return set_dose_rule_reference_active(
-            rule_id=obj.pk,
-            actor=actor,
-            active=active,
-        )

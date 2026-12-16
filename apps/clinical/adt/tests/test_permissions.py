@@ -5,9 +5,9 @@ from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.clinical.pep.models import Patient, PatientAccessGrant
+from apps.clinical.pep.models import Patient
 
-from ..permissions import can_admit, can_view_bed_map, can_view_occupant_phi
+from ..permissions import can_admit, can_view_bed_map
 
 User = get_user_model()
 
@@ -64,15 +64,3 @@ class AdtPermissionTests(TestCase):
         self._grant_permission(self.client_user, "view_bed_map")
         self.assertFalse(can_view_bed_map(self.client_user))
 
-    def test_operational_bed_map_permission_does_not_grant_patient_phi(self):
-        self._grant_permission(self.employee, "view_bed_map")
-        self.assertTrue(can_view_bed_map(self.employee))
-        self.assertFalse(can_view_occupant_phi(self.employee, self.patient))
-
-        PatientAccessGrant.objects.create(
-            patient=self.patient,
-            user=self.employee,
-            granted_by=self.admin,
-            reason="Cobertura assistencial",
-        )
-        self.assertTrue(can_view_occupant_phi(self.employee, self.patient))

@@ -5,6 +5,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from aegis_med.utils import strip_required
+
 
 class ImagingExam(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -19,11 +21,7 @@ class ImagingExam(models.Model):
         return f"Exame {self.pk}"
 
     def clean(self):
-        for field in ("code", "name"):
-            value = getattr(self, field).strip()
-            if not value:
-                raise ValidationError({field: "Este campo é obrigatório."})
-            setattr(self, field, value)
+        strip_required(self, "code", "name")
 
     def save(self, *args, **kwargs):
         self.full_clean()

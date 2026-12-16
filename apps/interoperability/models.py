@@ -5,6 +5,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from aegis_med.utils import strip_required
+
 
 class PatientExportReceipt(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -46,11 +48,7 @@ class LaboratorySource(models.Model):
         return f"Origem {self.pk}"
 
     def clean(self):
-        for field in ("code", "label"):
-            value = getattr(self, field).strip()
-            if not value:
-                raise ValidationError({field: "Este campo é obrigatório."})
-            setattr(self, field, value)
+        strip_required(self, "code", "label")
 
     def save(self, *args, **kwargs):
         self.full_clean()

@@ -6,6 +6,16 @@ from django.utils.cache import patch_vary_headers
 
 from .models import TrackedSession
 
+# Estaticos, health check e casca do PWA: abertos para qualquer sessao.
+PUBLIC_PREFIXES = (
+    "/static/",
+    "/health/",
+    "/manifest.webmanifest",
+    "/service-worker.js",
+    "/pwa/icons/",
+    "/offline/",
+)
+
 
 class PrivateWorkflowMiddleware:
     """Nenhuma resposta fica no cache do navegador, salvo quem define o proprio Cache-Control.
@@ -38,18 +48,7 @@ class FirstAccessRedirectMiddleware:
         if not self._configured:
             self._configured = self.User.objects.filter(is_superuser=True).exists()
 
-        current_path = request.path
-        bypass = current_path.startswith(
-            (
-                self.setup_url,
-                "/static/",
-                "/health/",
-                "/manifest.webmanifest",
-                "/service-worker.js",
-                "/pwa/icons/",
-                "/offline/",
-            )
-        )
+        bypass = request.path.startswith((self.setup_url, *PUBLIC_PREFIXES))
         if not self._configured and not bypass:
             return redirect(self.setup_url)
 
@@ -58,15 +57,6 @@ class FirstAccessRedirectMiddleware:
 
 class CallPanelKioskMiddleware:
     """A conta da TV tem sessão longa, então só alcança o painel; o resto volta para ele."""
-
-    ALLOWED_PREFIXES = (
-        "/static/",
-        "/health/",
-        "/manifest.webmanifest",
-        "/service-worker.js",
-        "/pwa/icons/",
-        "/offline/",
-    )
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -82,7 +72,7 @@ class CallPanelKioskMiddleware:
             user.is_authenticated
             and user.is_call_panel()
             and request.path not in self.allowed_paths
-            and not request.path.startswith(self.ALLOWED_PREFIXES)
+            and not request.path.startswith(PUBLIC_PREFIXES)
         ):
             return redirect("scheduling:call_panel")
         return self.get_response(request)

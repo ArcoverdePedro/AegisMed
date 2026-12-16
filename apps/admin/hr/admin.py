@@ -1,22 +1,14 @@
 from auditlog.context import set_actor
 from django.contrib import admin
 from django.db import DatabaseError, transaction
-from django.http import HttpResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 
+from aegis_med.utils import failed_response
 from apps.clinical.pep.permissions import is_internal_professional
 
 from .forms import EmployeeAdminForm
 from .models import Employee, EmployeeAbsence
-
-
-def _failed():
-    return HttpResponse(
-        "Não foi possível concluir a operação. Consulte o histórico e tente novamente.",
-        status=503,
-        content_type="text/plain; charset=utf-8",
-    )
 
 
 class EmployeeAbsenceInline(admin.TabularInline):
@@ -76,4 +68,4 @@ class EmployeeAdmin(admin.ModelAdmin):
             with transaction.atomic(), set_actor(request.user):
                 return super().changeform_view(request, object_id, form_url, extra_context)
         except DatabaseError:
-            return _failed()
+            return failed_response()

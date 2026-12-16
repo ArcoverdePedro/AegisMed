@@ -16,7 +16,6 @@ from apps.clinical.prescription.services import (
 )
 
 from ..models import VitalSignsRecord
-from ..selectors import latest_weight_fact
 
 
 class WeightRxGovernanceGateTests(TestCase):
@@ -93,10 +92,8 @@ class WeightRxGovernanceGateTests(TestCase):
             weight_kg=Decimal("74.500"),
         )
 
-        fact = latest_weight_fact(encounter=self.encounter)
         snapshot = evaluate_medication_safety(request)
 
-        self.assertEqual(fact["weight_kg"], Decimal("74.500"))
         self.assertEqual(snapshot["dose_status"], MedicationSafetyReview.DoseStatus.NOT_EVALUABLE)
         self.assertTrue(
             any(

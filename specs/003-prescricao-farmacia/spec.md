@@ -34,7 +34,7 @@ O SDD exige checagem de alergias/interações e dose por peso/idade. O repositó
 - **RF-RX-10 — Dispensação transacional.** `MedicationDispense` consome estoque por lote dentro de `transaction.atomic()`, com locking/constraint suficiente para impedir saldo negativo sob concorrência. A mesma `operation_key` não pode duplicar a dispensação.
 - **RF-RX-11 — Rastreabilidade por lote.** Cada item dispensado referencia o lote efetivamente usado, quantidade, profissional e horário, permitindo reconstruir medicamento → lote → prescrição → encontro.
 - **RF-RX-12 — Autorização.** RBAC + ABAC deny-by-default: capacidades separadas para prescrever, validar, dispensar, manter catálogo/estoque e visualizar; qualquer acesso identificável exige também escopo PEP válido para o paciente.
-- **RF-RX-13 — Auditoria e eventos.** Leituras sensíveis e mutações relevantes são auditadas. Eventos internos `prescription.created`, `prescription.validated`, `medication.dispensed` e `stock.low` carregam apenas IDs técnicos, estado e timestamp necessários; não carregam nome, CPF, texto de prescrição ou alergia.
+- **RF-RX-13 — Auditoria e eventos.** Leituras sensíveis e mutações relevantes são auditadas. Não há eventos internos (os quatro eventos originais foram removidos em 2026-12 por não terem consumidor); se voltarem, carregam apenas IDs técnicos, sem nome, CPF, texto de prescrição ou alergia.
 - **RF-RX-14 — PWA.** Criação/validação de prescrição e dispensação permanecem `network-only` nesta versão. Nenhuma mutação farmacêutica será enfileirada offline sem contrato clínico específico aprovado.
 
 ## Requisitos Não Funcionais
@@ -96,7 +96,6 @@ Cenário: dispensação por lote é atômica
   Então a dispensação referencia o lote utilizado
   E o saldo é reduzido na mesma transação
   E a auditoria registra a operação
-  E o evento medication.dispensed é emitido somente após commit
 ```
 
 ```gherkin

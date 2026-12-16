@@ -5,6 +5,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from aegis_med.utils import strip_required
+
 
 class LabTest(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -20,11 +22,7 @@ class LabTest(models.Model):
         return f"Exame {self.pk}"
 
     def clean(self):
-        for field in ("code", "name", "specimen_type"):
-            value = getattr(self, field).strip()
-            if not value:
-                raise ValidationError({field: "Este campo é obrigatório."})
-            setattr(self, field, value)
+        strip_required(self, "code", "name", "specimen_type")
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -102,10 +100,6 @@ class Specimen(models.Model):
     def status(self):
         kinds = {event.kind for event in self.events.all()}
         return next((k for k in ("REJECTED", "RECEIVED") if k in kinds), "COLLECTED")
-
-    @property
-    def rejection(self):
-        return next((e for e in self.events.all() if e.kind == "REJECTED"), None)
 
     def save(self, *args, **kwargs):
         if not self._state.adding:

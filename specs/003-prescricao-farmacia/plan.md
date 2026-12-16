@@ -111,7 +111,7 @@ Formsets podem ser usados para itens de prescrição, mantendo processamento ser
 - `DoseRule` é dado de referência com procedência e aprovação;
 - idade é calculada de `Patient.birth_date` na data do encontro;
 - peso não é solicitado como valor duplicado na prescrição;
-- a Spec 004 já fornece `latest_weight_fact()` com `weight_kg` e proveniência técnica, mas o RX não consome esse fato automaticamente enquanto T-NUR-09 não aprovar origem aceitável, atualidade máxima e demais critérios de elegibilidade clínica;
+- a Spec 004 grava `weight_kg` com proveniência técnica; o selector `latest_weight_fact()` foi removido por não ter consumidor e só volta junto com o consumo pelo RX, que segue bloqueado enquanto T-NUR-09 não aprovar origem aceitável, atualidade máxima e demais critérios de elegibilidade clínica;
 - se a regra exigir um fato ausente ou ainda não elegível, resultado é `NOT_EVALUABLE`, não `PASS`;
 - conversões de unidade só serão implementadas quando explicitamente contratadas e testadas.
 
@@ -136,14 +136,7 @@ Nesta spec, `StockItem`/`Lot` cobrem somente estoque farmacêutico necessário �
 
 ## Eventos Internos
 
-Contrato em `contracts/events.asyncapi.yaml`:
-
-- `prescription.created`;
-- `prescription.validated`;
-- `medication.dispensed`;
-- `stock.low`.
-
-Todos são agendados em `transaction.on_commit()`. Payloads contêm UUIDs técnicos, status/quantidades estritamente necessárias e timestamp; não incluem nome do paciente, CPF, instrução clínica, alergia ou justificativa textual.
+Nenhum. Os eventos `prescription.created`, `prescription.validated`, `medication.dispensed` e `stock.low` foram removidos em 2026-12 porque nenhum consumidor os recebia; o saldo abaixo do mínimo aparece na tela de estoque da farmácia. Se um consumidor real surgir, o evento volta com `send_after_commit()` (`apps/clinical/events.py`) e payload só com UUIDs técnicos, sem PHI.
 
 ## PWA
 

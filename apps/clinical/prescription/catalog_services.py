@@ -2,7 +2,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
-from .models import DoseRule, Drug, Interaction
+from .models import Drug, Interaction
 from .permissions import can_manage_reference_data
 
 
@@ -141,73 +141,16 @@ def create_interaction_reference(
 
 
 @transaction.atomic
-def set_interaction_reference_active(*, interaction_id, actor, active):
+def set_reference_active(model, *, pk, actor, active):
+    """Ativa/desativa Interaction ou DoseRule; reativar exige nova versao aprovada."""
     _require_catalog_management(actor)
-    interaction = Interaction.objects.select_for_update().get(pk=interaction_id)
-    if interaction.active == active:
-        return interaction
+    reference = model.objects.select_for_update().get(pk=pk)
+    if reference.active == active:
+        return reference
     if active:
-        _require_new_reference_version_for_reactivation(interaction)
-        interaction.approved_by = actor
-        interaction.approved_at = timezone.now()
-    interaction.active = active
-    interaction.save()
-    return interaction
-
-
-@transaction.atomic
-def create_dose_rule_reference(
-    *,
-    actor,
-    drug_id,
-    rule_code,
-    basis,
-    dose_unit,
-    reference_source,
-    reference_version,
-    min_age_days=None,
-    max_age_days=None,
-    min_weight_kg=None,
-    max_weight_kg=None,
-    min_dose=None,
-    max_dose=None,
-    per_kg=False,
-    active=False,
-):
-    _require_catalog_management(actor)
-    approved_by, approved_at = _reference_approval(actor=actor, active=active)
-    rule = DoseRule(
-        drug_id=drug_id,
-        rule_code=rule_code,
-        basis=basis,
-        min_age_days=min_age_days,
-        max_age_days=max_age_days,
-        min_weight_kg=min_weight_kg,
-        max_weight_kg=max_weight_kg,
-        min_dose=min_dose,
-        max_dose=max_dose,
-        dose_unit=dose_unit,
-        per_kg=per_kg,
-        reference_source=reference_source,
-        reference_version=reference_version,
-        approved_by=approved_by,
-        approved_at=approved_at,
-        active=active,
-    )
-    rule.save()
-    return rule
-
-
-@transaction.atomic
-def set_dose_rule_reference_active(*, rule_id, actor, active):
-    _require_catalog_management(actor)
-    rule = DoseRule.objects.select_for_update().get(pk=rule_id)
-    if rule.active == active:
-        return rule
-    if active:
-        _require_new_reference_version_for_reactivation(rule)
-        rule.approved_by = actor
-        rule.approved_at = timezone.now()
-    rule.active = active
-    rule.save()
-    return rule
+        _require_new_reference_version_for_reactivation(reference)
+        reference.approved_by = actor
+        reference.approved_at = timezone.now()
+    reference.active = active
+    reference.save()
+    return reference

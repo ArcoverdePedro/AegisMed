@@ -5,10 +5,11 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import DatabaseError, transaction
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_GET, require_http_methods
+
+from aegis_med.utils import failed_response
 
 from .forms import (
     MovementForm,
@@ -42,14 +43,6 @@ from .services import (
 )
 
 
-def _failed():
-    return HttpResponse(
-        "Não foi possível concluir a operação. Consulte o histórico e tente novamente.",
-        status=503,
-        content_type="text/plain; charset=utf-8",
-    )
-
-
 def _audit_read(user, items):
     with transaction.atomic(), set_actor(user):
         for item in items:
@@ -70,7 +63,7 @@ def item_list(request):
     try:
         page = _page(request, InventoryItem.objects.filter(active=True))
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(request, "admin/inventory/item_list.html", {"page_obj": page})
 
 
@@ -81,7 +74,7 @@ def requisition_list(request):
     try:
         page = _page(request, Requisition.objects.select_related("requested_by"))
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(request, "admin/inventory/requisition_list.html", {"page_obj": page})
 
 
@@ -95,7 +88,7 @@ def requisition_detail(request, pk):
         _audit_read(request.user, [item, *movements])
         delivered = delivered_quantity(item)
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(
         request,
         "admin/inventory/requisition_detail.html",
@@ -130,7 +123,7 @@ def requisition_create(request):
             (item.pk, material_label(item)) for item in choices
         ]
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(request, "admin/inventory/requisition_form.html", {"form": form}, status=status)
 
 
@@ -148,7 +141,7 @@ def balance_list(request):
             MaterialBalance.objects.filter(quantity__gt=0).select_related("item", "location"),
         )
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(
         request,
         "admin/inventory/balance_list.html",
@@ -168,7 +161,7 @@ def movement_list(request):
             ),
         )
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(request, "admin/inventory/movement_list.html", {"page_obj": page})
 
 
@@ -191,7 +184,7 @@ def movement_create(request):
             else:
                 return redirect("inventory:movement_detail", pk=movement.pk)
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(request, "admin/inventory/movement_form.html", {"form": form}, status=status)
 
 
@@ -227,7 +220,7 @@ def movement_detail(request, pk):
         reversed_by = MaterialMovement.objects.filter(reverses__in=legs).first()
         _audit_read(request.user, legs)
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(
         request,
         "admin/inventory/movement_detail.html",
@@ -243,7 +236,7 @@ def purchase_list(request):
     try:
         page = _page(request, PurchaseOrder.objects.select_related("supplier", "created_by"))
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(request, "admin/inventory/purchase_list.html", {"page_obj": page})
 
 
@@ -269,7 +262,7 @@ def purchase_create(request):
             else:
                 return redirect("inventory:purchase_detail", pk=order.pk)
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(
         request,
         "admin/inventory/purchase_form.html",
@@ -305,7 +298,7 @@ def purchase_detail(request, pk):
         lines = list(order.lines.select_related("item").prefetch_related("receipts__received_by"))
         _audit_read(request.user, [order, *lines])
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(
         request,
         "admin/inventory/purchase_detail.html",
@@ -334,7 +327,7 @@ def purchase_receive(request, pk):
                 return redirect("inventory:purchase_detail", pk=line.order_id)
         _audit_read(request.user, [line])
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(
         request,
         "admin/inventory/purchase_receive.html",

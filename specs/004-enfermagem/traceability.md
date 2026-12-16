@@ -13,13 +13,13 @@
 | RF-NUR-05 | `data-model.md` | `replaces` + criação append-only em `services.py`/`views.py` | `test_models.py`, `test_services.py`, `test_views.py` |
 | RF-NUR-06 | `contracts/offline-vital-signs.md` | `vitals_form.html` + `AegisOfflineQueue` existente + `vitals_sync` | `test_offline_sync.py`, `tests/e2e/nursing_offline.spec.js`, `tests/e2e/nursing_local_data_privacy.spec.js` |
 | RF-NUR-07 | `contracts/offline-vital-signs.md` | revalidação server-side e idempotência em `views.py`/`services.py` | `test_offline_sync.py`, `test_services.py`, `tests/e2e/nursing_offline.spec.js` |
-| RF-NUR-08 | `data-model.md`, gate T-NUR-09 | `latest_weight_fact()` em `selectors.py`, sem decidir elegibilidade clínica | `test_selectors.py`, `test_weight_rx_gate.py` |
+| RF-NUR-08 | `data-model.md`, gate T-NUR-09 | Selector removido (sem consumidor); `weight_kg` segue gravado com proveniência | `test_weight_rx_gate.py` |
 | RF-NUR-09 | `contracts/medication-administration.md` | `MedicationAdministration` -> `MedicationDispenseItem` -> prescrição/lote | `test_administration_services.py`, `test_administration_views.py`, `tests/e2e/nursing_medication_administration.spec.js` |
 | RF-NUR-10 | `contracts/medication-administration.md` | `MedicationAdministrationForm` + `administer_medication()` sem conversão/inferência | `test_forms.py`, `test_administration_services.py` |
 | RF-NUR-11 | `contracts/medication-administration.md` | `operation_key` UUID única + retry idempotente | `test_administration_services.py`, `test_administration_views.py` |
 | RF-NUR-12 | contratos offline/administração | administração somente por POST HTML online; sem integração com fila PWA | `test_administration_views.py`, `tests/e2e/nursing_medication_administration.spec.js` |
 | RF-NUR-13 | `contracts/access-policy.md` | capacidades `view_nursing`, `record_vitals`, `administer_medication` + escopo PEP | `test_permissions.py`, `test_views.py`, `test_administration_views.py`, `test_audit_events.py` |
-| RF-NUR-14 | `contracts/events.asyncapi.yaml` | `events.py`, `set_actor()` nos services, `ACCESS` nas leituras e `transaction.on_commit()` | `test_audit_events.py` |
+| RF-NUR-14 | `plan.md` (sem eventos internos) | `set_actor()` nos services e `ACCESS` nas leituras | `test_audit_events.py` |
 | RNF-NUR-01 | `data-model.md` | modelos Django persistidos no PostgreSQL; migration `0001_initial.py` | suíte Django em PostgreSQL no CI |
 | RNF-NUR-02 | `data-model.md` | services append-only; nenhuma edição/exclusão clínica destrutiva pela UI | `test_models.py`, `test_services.py`, `test_administration_services.py` |
 | RNF-NUR-03 | `contracts/routes.md` | FBVs em `apps/clinical/nursing/urls.py`; todas as rotas sob `/enfermagem/` | `aegis_med/tests/test_architecture.py::PublicApiArchitectureTests` |
@@ -46,12 +46,7 @@ A proteção não depende apenas desta documentação: `aegis_med/tests/test_arc
 
 ## Eventos internos
 
-`contracts/events.asyncapi.yaml` descreve os dois eventos implementados:
-
-- `nursing.vitals.recorded`;
-- `nursing.medication.administered`.
-
-`apps/clinical/nursing/tests/test_audit_events.py` mantém a allowlist de nomes alinhada ao AsyncAPI e valida payload mínimo. O envelope técnico `type=nursing_event_handler` existe apenas no transporte Django Channels e não faz parte do payload de domínio contratado.
+Nenhum: os eventos de enfermagem foram removidos em 2026-12 por não terem consumidor (ver `plan.md`).
 
 ## Gates externos rastreados
 

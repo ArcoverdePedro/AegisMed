@@ -128,12 +128,7 @@ Administração de medicamento não usa a fila offline.
 
 ## Eventos Internos
 
-Contrato em `contracts/events.asyncapi.yaml`:
-
-- `nursing.vitals.recorded`;
-- `nursing.medication.administered`.
-
-Eventos são agendados com `transaction.on_commit()` e carregam IDs técnicos + timestamp. Valores de sinais vitais e dose não são copiados para eventos genéricos nesta versão.
+Nenhum. `nursing.vitals.recorded` e `nursing.medication.administered` foram removidos em 2026-12 porque nenhum consumidor os recebia. Se um consumidor real surgir, o evento volta com `send_after_commit()` (`apps/clinical/events.py`), só com IDs técnicos e sem medidas ou dose.
 
 ## Auditoria
 

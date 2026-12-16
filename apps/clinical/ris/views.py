@@ -4,11 +4,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import DatabaseError, transaction
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from aegis_med.utils import failed_response
 from apps.clinical.pep.models import Encounter
 from apps.clinical.pep.permissions import accessible_patients
 
@@ -23,14 +23,6 @@ def _orders(user):
     ).select_related("encounter__patient", "requested_by")
 
 
-def _failed():
-    return HttpResponse(
-        "Não foi possível concluir a operação. Consulte o histórico e tente novamente.",
-        status=503,
-        content_type="text/plain; charset=utf-8",
-    )
-
-
 @login_required
 @require_GET
 def order_list(request):
@@ -42,7 +34,7 @@ def order_list(request):
             for item in page.object_list:
                 accessed.send(ImagingOrder, instance=item)
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(request, "clinical/ris/order_list.html", {"page_obj": page})
 
 
@@ -56,7 +48,7 @@ def order_detail(request, pk):
         with transaction.atomic(), set_actor(request.user):
             accessed.send(ImagingOrder, instance=item)
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(request, "clinical/ris/order_detail.html", {"item": item, "reports": reports})
 
 
@@ -89,7 +81,7 @@ def order_create(request, encounter_id):
         with transaction.atomic(), set_actor(request.user):
             accessed.send(Encounter, instance=encounter)
     except DatabaseError:
-        return _failed()
+        return failed_response()
     return render(
         request,
         "clinical/ris/order_form.html",

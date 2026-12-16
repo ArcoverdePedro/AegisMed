@@ -1,9 +1,10 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.utils import timezone
 
 from aegis_med.tests.helpers import make_user
@@ -15,7 +16,6 @@ from ..services import (
     PrescriptionStateError,
     add_medication_request_item,
     create_medication_request,
-    remove_medication_request_item,
     submit_medication_request,
 )
 
@@ -136,12 +136,6 @@ class PrescriptionLifecycleServiceTests(TestCase):
 
         self.assertEqual(submitted.status, MedicationRequest.Status.SUBMITTED)
         self.assertIsNotNone(submitted.submitted_at)
-        with self.assertRaises(PrescriptionStateError):
-            remove_medication_request_item(
-                request_id=request.pk,
-                item_id=item.pk,
-                actor=self.prescriber,
-            )
         item.frequency = "2x ao dia"
         with self.assertRaises(ValidationError):
             item.save()
@@ -153,7 +147,7 @@ class PrescriptionLifecycleServiceTests(TestCase):
         with self.assertRaises(PrescriptionItemError):
             self._add_item(request, sequence=2)
 
-    @override_settings(RX_MAX_ITEMS_PER_REQUEST=1)
+    @patch("apps.clinical.prescription.services.MAX_ITEMS_PER_REQUEST", 1)
     def test_configurable_item_limit_is_enforced(self):
         request = self._create_draft()
         self._add_item(request)

@@ -10,7 +10,7 @@ A Spec 004 define o primeiro recorte de Enfermagem do AegisMed HIS. O escopo ini
 
 O módulo reutiliza `Patient` e `Encounter` canônicos do PEP, o contexto operacional do ADT e a prescrição/dispensação da Spec 003. Não cria cadastro paralelo de paciente, atendimento, medicamento, lote ou prescrição.
 
-A Spec 003 depende de um fato de peso clinicamente elegível para regras de dose. Esta spec já fornece o fato estruturado `weight_kg` e o selector `latest_weight_fact()` com proveniência técnica, mas **não autoriza automaticamente seu uso em decisão medicamentosa**: a política institucional de atualidade máxima, origem aceitável e demais critérios de validade clínica do peso continuam como gate de governança. Até esse gate fechar, regras RX dependentes de peso permanecem `NOT_EVALUABLE`.
+A Spec 003 depende de um fato de peso clinicamente elegível para regras de dose. Esta spec já fornece o fato estruturado `weight_kg` com proveniência técnica (o selector `latest_weight_fact()` foi removido por não ter consumidor; volta junto com a integração), mas **não autoriza automaticamente seu uso em decisão medicamentosa**: a política institucional de atualidade máxima, origem aceitável e demais critérios de validade clínica do peso continuam como gate de governança. Até esse gate fechar, regras RX dependentes de peso permanecem `NOT_EVALUABLE`.
 
 O piloto offline de sinais vitais (RF-NUR-06) foi removido na simplificação de 2026-11: todo o fluxo de enfermagem é online. Administração de medicamento permanece `network-only`.
 
@@ -37,7 +37,7 @@ O piloto offline de sinais vitais (RF-NUR-06) foi removido na simplificação de
 - **RF-NUR-11 — Idempotência da administração.** Cada confirmação possui `operation_key` UUID única. Reenvio da mesma chave reconhece a operação existente e não cria dupla administração.
 - **RF-NUR-12 — Administração online.** Administração de medicamento é `network-only`. Nenhuma confirmação é persistida em Cache Storage, IndexedDB ou Background Sync.
 - **RF-NUR-13 — Autorização.** RBAC + ABAC deny-by-default: capacidades separadas para visualizar enfermagem, registrar sinais vitais e administrar medicamento. Todo acesso identificável exige também escopo PEP válido para o paciente; contexto ADT/local pode restringir adicionalmente quando configurado.
-- **RF-NUR-14 — Auditoria e eventos.** Leituras sensíveis e mutações relevantes são auditadas. Eventos internos `nursing.vitals.recorded` e `nursing.medication.administered` levam apenas IDs técnicos, estado estritamente necessário e timestamp; não levam nome, CPF, texto clínico ou instrução medicamentosa.
+- **RF-NUR-14 — Auditoria e eventos.** Leituras sensíveis e mutações relevantes são auditadas. Não há eventos internos (os dois eventos originais foram removidos em 2026-12 por não terem consumidor); se voltarem, levam apenas IDs técnicos, sem nome, CPF, texto clínico ou instrução medicamentosa.
 
 ## Requisitos Não Funcionais
 
@@ -59,7 +59,6 @@ Cenário: registrar sinais vitais em encontro aberto
   Quando ele informa pelo menos uma medida válida e confirma o registro
   Então um registro append-only é persistido no encontro canônico
   E autor, recorded_at e created_at ficam rastreáveis
-  E o evento nursing.vitals.recorded é agendado após commit sem PHI textual
 ```
 
 ```gherkin

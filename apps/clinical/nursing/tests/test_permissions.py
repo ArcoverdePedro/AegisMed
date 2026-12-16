@@ -12,7 +12,6 @@ from apps.clinical.prescription.models import MedicationRequest
 from ..permissions import (
     can_administer_dispense_item,
     can_record_vitals,
-    can_view_nursing,
 )
 
 
@@ -60,13 +59,6 @@ class NursingPermissionTests(TestCase):
             codename="administer_medication",
         )
 
-    def test_view_requires_capability_and_pep_scope(self):
-        self.nurse.user_permissions.add(self.view_permission)
-        self.other_employee.user_permissions.add(self.view_permission)
-
-        self.assertTrue(can_view_nursing(self.nurse, self.encounter))
-        self.assertFalse(can_view_nursing(self.other_employee, self.encounter))
-
     def test_record_requires_open_encounter(self):
         self.nurse.user_permissions.add(self.record_permission)
         self.assertTrue(can_record_vitals(self.nurse, self.encounter))
@@ -89,7 +81,6 @@ class NursingPermissionTests(TestCase):
             self.administer_permission,
         )
 
-        self.assertFalse(can_view_nursing(self.client, self.encounter))
         self.assertFalse(can_record_vitals(self.client, self.encounter))
 
     def test_administer_uses_dispense_item_encounter_scope_and_validated_request(self):

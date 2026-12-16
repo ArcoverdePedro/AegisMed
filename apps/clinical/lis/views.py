@@ -5,12 +5,11 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import DatabaseError, transaction
 from django.db.models import Exists, OuterRef, Prefetch
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from aegis_med.utils import uuid_or_404
+from aegis_med.utils import failed_response, uuid_or_404
 from apps.clinical.pep.models import Encounter
 from apps.clinical.pep.permissions import accessible_patients
 
@@ -41,14 +40,6 @@ def _orders(user):
                 ),
             )
         )
-    )
-
-
-def _failed():
-    return HttpResponse(
-        "Não foi possível concluir a operação. Consulte o histórico e tente novamente.",
-        status=503,
-        content_type="text/plain; charset=utf-8",
     )
 
 
@@ -110,7 +101,7 @@ def order_create(request, encounter_id):
             form.add_error(None, str(exc))
             status = 409
         except DatabaseError:
-            return _failed()
+            return failed_response()
         else:
             messages.success(request, "Pedido registrado.")
             return redirect("lis:order_detail", pk=item.pk)
@@ -143,7 +134,7 @@ def specimen_create(request, pk):
             form.add_error(None, str(exc))
             status = 409
         except DatabaseError:
-            return _failed()
+            return failed_response()
         else:
             messages.success(request, "Coleta registrada.")
             return redirect("lis:order_detail", pk=pk)

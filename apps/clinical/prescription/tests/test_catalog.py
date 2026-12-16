@@ -12,14 +12,12 @@ from apps.clinical.pep.models import Encounter, Patient
 
 from ..catalog_services import (
     CatalogStateError,
-    create_dose_rule_reference,
     create_drug,
     create_interaction_reference,
-    set_interaction_reference_active,
+    set_reference_active,
     update_drug,
 )
 from ..models import (
-    DoseRule,
     Drug,
     Interaction,
     MedicationRequest,
@@ -191,8 +189,9 @@ class CatalogServiceTests(TestCase):
         self.assertIsNone(interaction.approved_by)
         self.assertIsNone(interaction.approved_at)
 
-        activated = set_interaction_reference_active(
-            interaction_id=interaction.pk,
+        activated = set_reference_active(
+            Interaction,
+            pk=interaction.pk,
             actor=self.manager,
             active=True,
         )
@@ -215,40 +214,20 @@ class CatalogServiceTests(TestCase):
             active=True,
         )
 
-        set_interaction_reference_active(
-            interaction_id=interaction.pk,
+        set_reference_active(
+            Interaction,
+            pk=interaction.pk,
             actor=self.manager,
             active=False,
         )
 
         with self.assertRaises(CatalogStateError):
-            set_interaction_reference_active(
-                interaction_id=interaction.pk,
+            set_reference_active(
+                Interaction,
+                pk=interaction.pk,
                 actor=self.manager,
                 active=True,
             )
-
-    def test_active_dose_rule_is_stamped_without_executable_formula(self):
-        drug = self._create_drug(code="SYN-DOSE-1", name="Sintético Dose")
-        rule = create_dose_rule_reference(
-            actor=self.manager,
-            drug_id=drug.pk,
-            rule_code="SYNTHETIC-AGE-RULE",
-            basis=DoseRule.Basis.AGE,
-            min_age_days=1,
-            max_age_days=100,
-            min_dose=Decimal("1"),
-            max_dose=Decimal("2"),
-            dose_unit="unidade-teste",
-            reference_source="Fonte sintética de teste",
-            reference_version="TEST-DOSE-1",
-            active=True,
-        )
-
-        self.assertTrue(rule.active)
-        self.assertEqual(rule.approved_by, self.manager)
-        self.assertIsNotNone(rule.approved_at)
-        self.assertEqual(rule.rule_code, "SYNTHETIC-AGE-RULE")
 
 
 @override_settings(STORAGES=TEST_STORAGES)

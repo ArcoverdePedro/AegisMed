@@ -1,4 +1,4 @@
-from apps.clinical.pep.permissions import accessible_patients, can_access_patient
+from apps.clinical.pep.permissions import can_access_patient
 
 from .models import Location, UserLocationAccess
 
@@ -98,9 +98,3 @@ def can_discharge_admission(user, admission):
         .first()
     )
     return bool(current and can_access_bed(user, current.bed))
-
-
-def can_view_occupant_phi(user, patient):
-    if not can_view_bed_map(user):
-        return False
-    return accessible_patients(user).filter(pk=patient.pk).exists()

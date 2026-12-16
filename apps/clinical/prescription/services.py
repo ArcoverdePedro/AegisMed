@@ -1,5 +1,4 @@
 from auditlog.context import set_actor
-from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
@@ -13,6 +12,8 @@ from .permissions import (
     can_validate_prescription,
 )
 from .safety import record_medication_safety_review
+
+MAX_ITEMS_PER_REQUEST = 50
 
 
 class PrescriptionStateError(RuntimeError):
@@ -112,8 +113,7 @@ def add_medication_request_item(
         if request.encounter.status != Encounter.Status.OPEN:
             raise PrescriptionStateError("O encontro não está mais aberto.")
 
-        max_items = int(getattr(settings, "RX_MAX_ITEMS_PER_REQUEST", 50))
-        if request.items.count() >= max_items:
+        if request.items.count() >= MAX_ITEMS_PER_REQUEST:
             raise PrescriptionItemError(
                 "A prescrição atingiu o limite máximo de itens permitido."
             )
@@ -139,22 +139,6 @@ def add_medication_request_item(
                 instructions=instructions,
                 sequence=sequence,
             )
-
-
-def remove_medication_request_item(*, request_id, item_id, actor):
-    """Remove item apenas do rascunho do próprio prescritor."""
-    with transaction.atomic():
-        request = (
-            MedicationRequest.objects.select_for_update()
-            .select_related("encounter__patient")
-            .get(pk=request_id)
-        )
-        _require_prescribe_access(request, actor)
-        if request.status != MedicationRequest.Status.DRAFT:
-            raise PrescriptionStateError("Itens submetidos não podem ser removidos.")
-        item = request.items.select_for_update().get(pk=item_id)
-        with set_actor(actor):
-            item.delete()
 
 
 def submit_medication_request(*, request_id, actor):

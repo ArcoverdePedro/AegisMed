@@ -10,12 +10,6 @@ from PIL import Image, ImageOps
 PWA_ICON_SIZES = {192, 512}
 
 
-def _no_store(response):
-    response["Cache-Control"] = "no-store"
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
-
-
 class ManifestView(View):
     def get(self, request, *args, **kwargs):
         response = JsonResponse(

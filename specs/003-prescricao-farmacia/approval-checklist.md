@@ -17,7 +17,7 @@
 - [x] `blocking` em `Interaction` é atributo governado e não é inferido automaticamente da severidade.
 - [x] A Spec 003 não cria cadastro duplicado de alergias; a extensão PEP foi definida em `specs/001-pep/extensions/allergy-intolerance/`.
 - [x] Enquanto `AllergyIntolerance` não estiver implementada/validada, a UI declara checagem automática indisponível e exige revisão manual explícita; nunca exibe “sem alergias conhecidas”.
-- [x] Peso não é digitado/copiado ad hoc para alimentar algoritmo; a Spec 004 expõe `weight_kg` + proveniência por `latest_weight_fact()`, mas regras dependentes de peso permanecem `NOT_EVALUABLE` enquanto T-NUR-09 não aprovar origem, atualidade e elegibilidade clínica.
+- [x] Peso não é digitado/copiado ad hoc para alimentar algoritmo; a Spec 004 grava `weight_kg` com proveniência; o selector de leitura (`latest_weight_fact()`) só será criado junto com a aprovação de T-NUR-09, e até lá regras dependentes de peso permanecem `NOT_EVALUABLE` enquanto T-NUR-09 não aprovar origem, atualidade e elegibilidade clínica.
 - [x] Validação farmacêutica da Spec 003 permanece separada da assinatura eletrônica jurídica/ICP-Brasil de T-PEP-08.
 
 ## Autorização
@@ -40,7 +40,7 @@
 
 - [x] leituras clínicas identificáveis geram auditoria `ACCESS` nas superfícies publicadas.
 - [x] services críticos atribuem mutações ao ator explícito sem depender exclusivamente do middleware.
-- [x] `prescription.created`, `prescription.validated`, `medication.dispensed` e `stock.low` são pós-commit.
+- [x] Sem eventos internos de prescrição: `prescription.created`, `prescription.validated`, `medication.dispensed` e `stock.low` foram removidos em 2026-12 por não terem consumidor.
 - [x] payloads AsyncAPI carregam somente IDs/estado/timestamp necessários e não carregam nome, CPF, instrução, alergia ou texto clínico livre.
 
 ## PWA, acessibilidade e exposição externa
