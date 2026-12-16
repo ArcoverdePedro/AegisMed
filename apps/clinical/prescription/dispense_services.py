@@ -6,7 +6,6 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .events import emit_medication_dispensed_event
 from .models import (
     Lot,
     MedicationDispense,
@@ -16,7 +15,6 @@ from .models import (
     StockMovement,
 )
 from .permissions import can_dispense_prescription
-from .stock_services import eligible_total, emit_low_stock_if_needed
 
 
 class DispenseStateError(RuntimeError):
@@ -152,10 +150,6 @@ def dispense_medication(*, request_id, actor, operation_key, allocations):
         raise DispenseStateError("Lote inválido para esta dispensação.")
 
     today = timezone.localdate()
-    before_totals = {
-        lot.stock_item_id: eligible_total(lot.stock_item_id, on_date=today)
-        for lot in lots.values()
-    }
 
     # Valida toda a operação antes de persistir o cabeçalho.
     projected_balances = {lot_id: lot.quantity_available for lot_id, lot in lots.items()}
@@ -221,18 +215,4 @@ def dispense_medication(*, request_id, actor, operation_key, allocations):
                 operation_key=operation_key,
             )
 
-    touched_stock_items = {lot.stock_item_id: lot.stock_item for lot in lots.values()}
-    for stock_item_id, stock_item in touched_stock_items.items():
-        emit_low_stock_if_needed(
-            stock_item,
-            before_total=before_totals[stock_item_id],
-            after_total=eligible_total(stock_item_id, on_date=today),
-        )
-
-    emit_medication_dispensed_event(
-        dispense_id=dispense.pk,
-        prescription_id=medication_request.pk,
-        encounter_id=medication_request.encounter_id,
-        item_count=len(normalized),
-    )
     return dispense

@@ -16,6 +16,7 @@
         <div class="aegis-card p-5">
             <form method="post" novalidate>
                 {% csrf_token %}
+                {{ form.operation_key }}
 
                 {% if form.non_field_errors %}
                 <div class="notification is-danger is-light" role="alert">

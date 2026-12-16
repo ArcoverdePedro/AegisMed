@@ -2,7 +2,8 @@ import json
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
-from django.contrib.auth import get_user_model
+
+from apps.clinical.events import fresh_active_user
 
 from .services import CALL_PANEL_GROUP, can_view_call_panel
 
@@ -33,6 +34,5 @@ class CallPanelConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def user_can_view_call_panel(self):
-        # Usuário recarregado do banco: desativação ou permissão retirada valem na hora.
-        user = get_user_model().objects.filter(pk=self.user.pk, is_active=True).first()
+        user = fresh_active_user(self.user)
         return bool(user and can_view_call_panel(user))

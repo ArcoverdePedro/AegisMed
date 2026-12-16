@@ -3,6 +3,8 @@ import json
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
+from apps.clinical.events import fresh_active_user
+
 from .events import ADT_BED_MAP_GROUP
 from .permissions import can_access_location, can_view_bed_map
 
@@ -55,11 +57,13 @@ class AdtBedMapConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def user_can_view_bed_map(self):
-        return can_view_bed_map(self.user)
+        user = fresh_active_user(self.user)
+        return bool(user) and can_view_bed_map(user)
 
     @database_sync_to_async
     def user_can_access_location(self, location_id):
         from .models import Location
 
+        user = fresh_active_user(self.user)
         location = Location.objects.filter(pk=location_id, active=True).first()
-        return bool(location and can_access_location(self.user, location))
+        return bool(user and location and can_access_location(user, location))

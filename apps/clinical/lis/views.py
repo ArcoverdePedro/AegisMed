@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from aegis_med.utils import uuid_or_404
 from apps.clinical.pep.models import Encounter
 from apps.clinical.pep.permissions import accessible_patients
 
@@ -221,7 +222,7 @@ def result_create(request, pk, specimen_id):
     specimen = get_object_or_404(item.specimens.all(), pk=specimen_id)
     supersedes = None
     if request.GET.get("retificar"):
-        supersedes = get_object_or_404(specimen.results, pk=request.GET["retificar"])
+        supersedes = get_object_or_404(specimen.results, pk=uuid_or_404(request.GET["retificar"]))
     form = ResultForm(
         request.POST or None,
         initial={

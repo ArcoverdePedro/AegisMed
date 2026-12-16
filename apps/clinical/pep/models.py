@@ -279,6 +279,8 @@ class Encounter(models.Model):
         on_delete=models.PROTECT,
         related_name="created_pep_encounters",
     )
+    # Chave do formulario: duplo clique ou reenvio devolve o encontro ja criado.
+    operation_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -336,6 +338,8 @@ class ClinicalEvolution(models.Model):
         blank=True,
     )
     amendment_reason = models.CharField(max_length=255, blank=True)
+    # Evolucao nao pode ser apagada: o reenvio do mesmo formulario nao pode duplica-la.
+    operation_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -1,5 +1,3 @@
-import base64
-import binascii
 import os
 from pathlib import Path
 
@@ -7,6 +5,8 @@ import environ
 from django.contrib.messages import constants as messages
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
+
+from aegis_med.services.crypto import decode_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -237,20 +237,8 @@ FILE_ENCRYPTION_KEY = env.str("FILE_ENCRYPTION_KEY", default="")
 if not FILE_ENCRYPTION_KEY and DEBUG:
     FILE_ENCRYPTION_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
-if not FILE_ENCRYPTION_KEY:
-    raise ImproperlyConfigured("FILE_ENCRYPTION_KEY e obrigatoria em producao.")
-
-try:
-    _decoded_file_key = base64.urlsafe_b64decode(FILE_ENCRYPTION_KEY.encode("ascii"))
-except (ValueError, UnicodeEncodeError, binascii.Error) as exc:
-    raise ImproperlyConfigured(
-        "FILE_ENCRYPTION_KEY deve ser base64 URL-safe representando exatamente 32 bytes."
-    ) from exc
-if len(_decoded_file_key) != 32:
-    raise ImproperlyConfigured(
-        "FILE_ENCRYPTION_KEY deve representar exatamente 32 bytes."
-    )
-del _decoded_file_key
+# Falha no boot, e nao no primeiro login com 2FA, se a chave faltar ou for invalida.
+decode_key(FILE_ENCRYPTION_KEY, "FILE_ENCRYPTION_KEY")
 
 # Chave propria dos backups; guardar separada da FILE_ENCRYPTION_KEY e do proprio backup.
 BACKUP_ENCRYPTION_KEY = env.str("BACKUP_ENCRYPTION_KEY", default="")

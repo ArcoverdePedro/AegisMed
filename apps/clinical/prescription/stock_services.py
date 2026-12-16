@@ -4,10 +4,8 @@ from decimal import Decimal, InvalidOperation
 from auditlog.context import set_actor
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Sum
 from django.utils import timezone
 
-from .events import emit_stock_low_event
 from .models import Drug, Lot, StockItem, StockMovement
 from .permissions import can_manage_stock
 
@@ -26,32 +24,6 @@ def _decimal(value, *, field_name):
         return Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise StockStateError(f"{field_name} inválido.") from exc
-
-
-def eligible_total(stock_item_id, *, on_date=None):
-    on_date = on_date or timezone.localdate()
-    total = (
-        Lot.objects.filter(
-            stock_item_id=stock_item_id,
-            active=True,
-            expires_on__gte=on_date,
-        ).aggregate(total=Sum("quantity_available"))["total"]
-        or Decimal("0")
-    )
-    return total
-
-
-def emit_low_stock_if_needed(stock_item, *, before_total, after_total):
-    if not stock_item.active:
-        return
-    if after_total <= stock_item.minimum_level and after_total != before_total:
-        emit_stock_low_event(
-            stock_item_id=stock_item.pk,
-            drug_id=stock_item.drug_id,
-            storage_location=stock_item.storage_location,
-            quantity_available=after_total,
-            minimum_level=stock_item.minimum_level,
-        )
 
 
 @transaction.atomic
@@ -122,7 +94,6 @@ def _apply_stock_movement(
     else:
         raise StockStateError("Tipo de movimentação não permitido neste serviço.")
 
-    before_total = eligible_total(stock_item.pk, on_date=today)
     new_balance = lot.quantity_available + delta
     if new_balance < 0:
         raise StockStateError("A movimentação resultaria em saldo negativo.")
@@ -141,12 +112,6 @@ def _apply_stock_movement(
             reason=reason,
         )
     lot.refresh_from_db(fields=["quantity_available", "updated_at"])
-    after_total = eligible_total(stock_item.pk, on_date=today)
-    emit_low_stock_if_needed(
-        stock_item,
-        before_total=before_total,
-        after_total=after_total,
-    )
     return movement
 
 

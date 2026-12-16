@@ -1,4 +1,6 @@
+import uuid
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
@@ -94,6 +96,26 @@ class ClinicalEvolutionTests(TestCase):
             response.url,
             reverse("pep:evolution_detail", args=[evolution.id]),
         )
+
+    def test_resubmit_with_redis_down_saves_one_evolution(self):
+        # Redis fora: o aviso pos-commit falha, mas a gravacao nao vira 500.
+        # O usuario reenvia o mesmo formulario e a evolucao imutavel nao duplica.
+        class BrokenLayer:
+            async def group_send(self, group, payload):
+                raise ConnectionError("redis down")
+
+        self.client.force_login(self.owner)
+        url = reverse("pep:evolution_create", args=[self.encounter.id])
+        data = {"content": "Evolução enviada duas vezes.", "operation_key": uuid.uuid4()}
+
+        with patch("apps.clinical.events.get_channel_layer", return_value=BrokenLayer()):
+            with self.captureOnCommitCallbacks(execute=True):
+                first = self.client.post(url, data)
+            second = self.client.post(url, data)
+
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(second.url, first.url)
+        self.assertEqual(ClinicalEvolution.objects.filter(encounter=self.encounter).count(), 1)
 
     def test_unrelated_employee_cannot_create_or_view_evolution(self):
         evolution = self.make_evolution()

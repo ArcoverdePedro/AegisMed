@@ -129,7 +129,7 @@ Use CBV apenas quando pelo menos uma destas condições for verdadeira:
 - reduz significativamente código repetitivo;
 - aproveita comportamento realmente útil de uma generic view sem exigir overrides confusos;
 - existe padrão consolidado no próprio projeto que deve ser mantido;
-- uma implementação equivalente em FBV ficaria maior ou menos legível;
+- uma implementação equivalente em FBV ficaria muito maior ou bem menos legível;
 - a composição de comportamento é realmente mais clara com a classe.
 
 **Não use CBV para demonstrar conhecimento do framework. Use apenas se simplificar.**
@@ -778,3 +778,14 @@ Quando houver duas soluções corretas, escolha nesta ordem:
 >
 > **Código preguiçoso ≠ código ruim.**  
 > O melhor código é aquele que resolve o problema com o mínimo de abstração necessário.
+
+## 16. Auditoria obrigatória
+
+Antes de finalizar qualquer alteração, rode:
+
+    python auditar.py --alterados --json
+
+- Corrija todos os achados `erro`.
+- Para cada `aviso`: corrija ou justifique na linha com `# audit: ignore[CODIGO] motivo`.
+- `info` é para avaliar; não faça refactor amplo sem pedido (§14.10).
+- Repita até sair com código 0. Antes de merge: `python auditar.py --django --testes`.

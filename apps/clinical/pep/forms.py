@@ -1,3 +1,5 @@
+import uuid
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.urls import reverse_lazy
@@ -169,6 +171,8 @@ class PatientContactForm(forms.ModelForm):
 
 
 class EncounterForm(forms.ModelForm):
+    operation_key = forms.UUIDField(required=False, widget=forms.HiddenInput, initial=uuid.uuid4)
+
     class Meta:
         model = Encounter
         fields = ["encounter_type", "started_at", "location", "reason"]
@@ -204,6 +208,8 @@ class EncounterForm(forms.ModelForm):
 
 
 class ClinicalEvolutionForm(forms.ModelForm):
+    operation_key = forms.UUIDField(required=False, widget=forms.HiddenInput, initial=uuid.uuid4)
+
     class Meta:
         model = ClinicalEvolution
         fields = ["content"]
@@ -227,6 +233,8 @@ class ClinicalEvolutionForm(forms.ModelForm):
 
 
 class ClinicalEvolutionAmendmentForm(forms.Form):
+    operation_key = forms.UUIDField(required=False, widget=forms.HiddenInput, initial=uuid.uuid4)
+
     amendment_reason = forms.CharField(
         max_length=255,
         label="Motivo do adendo",

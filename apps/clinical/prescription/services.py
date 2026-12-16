@@ -6,7 +6,6 @@ from django.utils import timezone
 
 from apps.clinical.pep.models import Encounter
 
-from .events import emit_prescription_event
 from .models import Drug, MedicationRequest, MedicationRequestItem, MedicationSafetyReview
 from .permissions import (
     can_cancel_prescription,
@@ -180,12 +179,6 @@ def submit_medication_request(*, request_id, actor):
         request.submitted_at = timezone.now()
         with set_actor(actor):
             request.save(update_fields=["status", "submitted_at", "updated_at"])
-        emit_prescription_event(
-            event_type="prescription.created",
-            prescription_id=request.pk,
-            encounter_id=request.encounter_id,
-            status=request.status,
-        )
         return request
 
 
@@ -233,13 +226,6 @@ def validate_medication_request(
                         "updated_at",
                     ]
                 )
-            emit_prescription_event(
-                event_type="prescription.validated",
-                prescription_id=request.pk,
-                encounter_id=request.encounter_id,
-                status=request.status,
-                safety_review_id=review.pk,
-            )
 
     if blocked_message:
         raise PrescriptionValidationError(blocked_message, review_id=review.pk)

@@ -11,6 +11,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django_htmx.http import HttpResponseClientRefresh
 
+from aegis_med.utils import uuid_or_404
 from apps.clinical.pep.permissions import accessible_patients
 
 from .forms import BookingForm, ReasonForm, SlotBatchForm
@@ -53,7 +54,7 @@ def agenda(request):
         )
     )
     if request.GET.get("profissional"):
-        slots = slots.filter(professional_id=request.GET["profissional"])
+        slots = slots.filter(professional_id=uuid_or_404(request.GET["profissional"]))
     slots = list(slots)
     appointments = [a for slot in slots for a in slot.appointments.all()]
     return render(
@@ -123,7 +124,7 @@ def appointment_create(request, patient_id):
     if request.GET.get("remarcar"):
         previous = get_object_or_404(
             Appointment,
-            pk=request.GET["remarcar"],
+            pk=uuid_or_404(request.GET["remarcar"]),
             patient=patient,
             status=Appointment.Status.BOOKED,
         )

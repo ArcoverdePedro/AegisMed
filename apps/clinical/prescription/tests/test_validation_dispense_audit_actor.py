@@ -1,7 +1,6 @@
 import uuid
 from datetime import timedelta
 from decimal import Decimal
-from unittest.mock import patch
 
 from auditlog.models import LogEntry
 from django.contrib.auth.models import Permission
@@ -103,15 +102,13 @@ class ValidationDispenseAuditActorTests(TestCase):
             frequency="1x ao dia",
             sequence=1,
         )
-        with patch("apps.clinical.prescription.services.emit_prescription_event"):
-            submit_medication_request(request_id=request.pk, actor=self.prescriber)
+        submit_medication_request(request_id=request.pk, actor=self.prescriber)
 
-        with patch("apps.clinical.prescription.services.emit_prescription_event"):
-            validated, review = validate_medication_request(
-                request_id=request.pk,
-                actor=self.pharmacist,
-                manual_allergy_review_confirmed=True,
-            )
+        validated, review = validate_medication_request(
+            request_id=request.pk,
+            actor=self.pharmacist,
+            manual_allergy_review_confirmed=True,
+        )
         finding = review.findings.get()
 
         self.assertEqual(
@@ -151,22 +148,18 @@ class ValidationDispenseAuditActorTests(TestCase):
             expires_on=timezone.localdate() + timedelta(days=30),
             initial_quantity=Decimal("5"),
         )
-        with (
-            patch("apps.clinical.prescription.dispense_services.emit_medication_dispensed_event"),
-            patch("apps.clinical.prescription.stock_services.emit_stock_low_event"),
-        ):
-            dispense = dispense_medication(
-                request_id=validated.pk,
-                actor=self.pharmacist,
-                operation_key=uuid.uuid4(),
-                allocations=[
-                    {
-                        "request_item_id": item.pk,
-                        "lot_id": lot.pk,
-                        "quantity": Decimal("1"),
-                    }
-                ],
-            )
+        dispense = dispense_medication(
+            request_id=validated.pk,
+            actor=self.pharmacist,
+            operation_key=uuid.uuid4(),
+            allocations=[
+                {
+                    "request_item_id": item.pk,
+                    "lot_id": lot.pk,
+                    "quantity": Decimal("1"),
+                }
+            ],
+        )
         dispense_item = dispense.items.get()
         movement = StockMovement.objects.get(dispense_item=dispense_item)
 

@@ -171,7 +171,7 @@ class AdtEventTests(TestCase):
             patch("apps.clinical.events.get_channel_layer", return_value=layer),
             patch(
                 "apps.clinical.events.transaction.on_commit",
-                side_effect=lambda callback: callback(),
+                side_effect=lambda callback, **_: callback(),
             ),
         ):
             emit_adt_event(
@@ -300,6 +300,19 @@ class AdtConsumerAuthorizationTests(TransactionTestCase):
         self.assertFalse(
             async_to_sync(consumer.user_can_access_location)(self.location.pk)
         )
+
+    def test_bed_map_capability_is_revalidated_after_revocation(self):
+        consumer = self.consumer_for(self.employee)
+        self.assertTrue(async_to_sync(consumer.user_can_view_bed_map)())
+        # Mesmo objeto do scope, com o cache de has_perm ja preenchido.
+        self.employee.user_permissions.clear()
+        self.assertFalse(async_to_sync(consumer.user_can_view_bed_map)())
+
+        self.employee.user_permissions.add(
+            Permission.objects.get(codename="view_bed_map", content_type__app_label="adt")
+        )
+        User.objects.filter(pk=self.employee.pk).update(is_active=False)
+        self.assertFalse(async_to_sync(consumer.user_can_view_bed_map)())
 
     def test_client_role_cannot_open_bed_map_channel(self):
         client_user = User.objects.create_user(

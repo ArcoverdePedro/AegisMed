@@ -2,12 +2,13 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
-from aegis_med.forms import ClienteForm, FirstUserForm, FormUserADM, FotoForm, TOTPCodeForm
+from aegis_med.forms import FirstUserForm, FormUserADM, FotoForm, TOTPCodeForm
 from aegis_med.models import CALL_PANEL_SESSION_SECONDS
 from aegis_med.services.security import (
     consume_recovery_code,
@@ -119,12 +120,10 @@ def login_2fa(request):
 
 @login_required
 def cadastro(request):
-    if request.user.is_client():
-        messages.error(request, "Sem permissao para essa pagina.")
-        return redirect("home")
-
-    FormClass = FormUserADM if request.user.is_admin() else ClienteForm
-    form = FormClass(request.POST or None)
+    # Criar login e decisao de acesso: so administrador (revisao em access_review).
+    if not request.user.is_admin():
+        raise PermissionDenied
+    form = FormUserADM(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
         messages.success(request, f"Usuario '{user.username}' cadastrado.")

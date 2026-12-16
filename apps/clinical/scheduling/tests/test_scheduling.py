@@ -184,6 +184,14 @@ class SchedulingTests(TestCase):
         self.assertEqual(self.client.get(detail).status_code, 403)
         self.assertEqual(self.client.get(url).status_code, 403)
 
+    def test_malformed_ids_in_query_string_are_404(self):
+        self.client.force_login(self.reception)
+        agenda = reverse("scheduling:agenda")
+        booking = reverse("scheduling:appointment_create", args=[self.patient.pk])
+
+        self.assertEqual(self.client.get(agenda + "?profissional=abc").status_code, 404)
+        self.assertEqual(self.client.get(booking + "?remarcar=abc").status_code, 404)
+
 
 @override_settings(STORAGES=TEST_STORAGES, SECURE_SSL_REDIRECT=False)
 class AbsenceIntegrationTests(TestCase):

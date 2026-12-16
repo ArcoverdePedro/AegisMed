@@ -3,6 +3,8 @@ import json
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
+from apps.clinical.events import fresh_active_user
+
 from .events import patient_group_name
 from .permissions import accessible_patients
 
@@ -48,4 +50,5 @@ class PatientClinicalConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def user_can_access_patient(self):
-        return accessible_patients(self.user).filter(pk=self.patient_id).exists()
+        user = fresh_active_user(self.user)
+        return bool(user) and accessible_patients(user).filter(pk=self.patient_id).exists()

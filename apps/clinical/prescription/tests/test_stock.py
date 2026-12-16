@@ -1,7 +1,6 @@
 import uuid
 from datetime import timedelta
 from decimal import Decimal
-from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -11,7 +10,6 @@ from django.utils import timezone
 
 from aegis_med.tests.helpers import make_user
 
-from ..events import PRESCRIPTION_EVENT_GROUP, emit_stock_low_event
 from ..models import Drug, StockMovement
 from ..stock_services import (
     StockStateError,
@@ -25,14 +23,6 @@ TEST_STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
-
-
-class _RecordingChannelLayer:
-    def __init__(self):
-        self.calls = []
-
-    async def group_send(self, group, payload):
-        self.calls.append((group, payload))
 
 
 class PharmacyStockServiceTests(TestCase):
@@ -185,25 +175,6 @@ class PharmacyStockServiceTests(TestCase):
                 quantity=Decimal("1"),
             )
 
-    def test_low_stock_event_is_scheduled_when_balance_falls_below_minimum(self):
-        stock, lot = self._lot(quantity=Decimal("10"), minimum=Decimal("5"))
-
-        with patch("apps.clinical.prescription.stock_services.emit_stock_low_event") as emit:
-            adjust_stock(
-                lot_id=lot.pk,
-                actor=self.manager,
-                quantity_delta=Decimal("-6"),
-                reason="Ajuste sintético para teste de mínimo",
-            )
-
-        emit.assert_called_once_with(
-            stock_item_id=stock.pk,
-            drug_id=stock.drug_id,
-            storage_location=stock.storage_location,
-            quantity_available=Decimal("4.0000"),
-            minimum_level=Decimal("5"),
-        )
-
     def test_direct_balance_rewrite_is_rejected(self):
         _, lot = self._lot(quantity=Decimal("2"), minimum=Decimal("0"))
         lot.quantity_available = Decimal("99")
@@ -223,39 +194,6 @@ class PharmacyStockServiceTests(TestCase):
 
         with self.assertRaises(ValidationError):
             StockMovement.objects.filter(lot=lot).delete()
-
-
-class PharmacyStockEventTests(TestCase):
-    def test_low_stock_payload_is_operational_and_contract_compatible(self):
-        layer = _RecordingChannelLayer()
-        stock_item_id = uuid.uuid4()
-        drug_id = uuid.uuid4()
-
-        with (
-            patch("apps.clinical.events.get_channel_layer", return_value=layer),
-            patch(
-                "apps.clinical.events.transaction.on_commit",
-                side_effect=lambda callback: callback(),
-            ),
-        ):
-            emit_stock_low_event(
-                stock_item_id=stock_item_id,
-                drug_id=drug_id,
-                storage_location="Farmácia técnica",
-                quantity_available=Decimal("4.5"),
-                minimum_level=Decimal("5"),
-            )
-
-        self.assertEqual(len(layer.calls), 1)
-        group, payload = layer.calls[0]
-        self.assertEqual(group, PRESCRIPTION_EVENT_GROUP)
-        self.assertEqual(payload["event_type"], "stock.low")
-        self.assertEqual(payload["stock_item_id"], str(stock_item_id))
-        self.assertEqual(payload["drug_id"], str(drug_id))
-        self.assertEqual(payload["quantity_available"], 4.5)
-        self.assertEqual(payload["minimum_level"], 5.0)
-        forbidden = {"patient_id", "patient_name", "cpf", "prescription_text"}
-        self.assertFalse(forbidden.intersection(payload))
 
 
 @override_settings(STORAGES=TEST_STORAGES)

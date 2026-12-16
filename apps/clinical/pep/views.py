@@ -1,13 +1,17 @@
+import uuid
+
 from auditlog.signals import accessed
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import InvalidPage, Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
+
+from aegis_med.utils import uuid_or_404
 
 from .events import emit_clinical_event
 from .forms import (
@@ -36,6 +40,25 @@ def _page(request, queryset):
         return paginator.page(paginator.num_pages if number == "last" else number)
     except InvalidPage as exc:
         raise Http404("Página inválida.") from exc
+
+
+def _save_once(obj, **owner):
+    """Grava obj pela operation_key do formulario; reenvio devolve (registro existente, False)."""
+    obj.operation_key = obj.operation_key or uuid.uuid4()
+    same = type(obj).objects.filter(operation_key=obj.operation_key, **owner)
+    existing = same.first()
+    if existing:
+        return existing, False
+    try:
+        with transaction.atomic():
+            obj.save()
+    except (IntegrityError, ValidationError):
+        # Corrida de duplo clique: a outra requisicao gravou primeiro.
+        existing = same.first()
+        if existing is None:
+            raise
+        return existing, False
+    return obj, True
 
 
 def _encounters(user):
@@ -186,14 +209,16 @@ def encounter_create(request, patient_id):
         encounter.responsible_professional = request.user
         encounter.created_by = request.user
         encounter.status = Encounter.Status.OPEN
-        encounter.save()
-        emit_clinical_event(
-            event="encounter.created",
-            patient_id=patient.pk,
-            encounter_id=encounter.pk,
-            object_id=encounter.pk,
-        )
-        messages.success(request, "Encontro clínico iniciado com sucesso.")
+        encounter.operation_key = form.cleaned_data["operation_key"]
+        encounter, created = _save_once(encounter, patient=patient, created_by=request.user)
+        if created:
+            emit_clinical_event(
+                event="encounter.created",
+                patient_id=patient.pk,
+                encounter_id=encounter.pk,
+                object_id=encounter.pk,
+            )
+            messages.success(request, "Encontro clínico iniciado com sucesso.")
         return redirect("pep:encounter_detail", pk=encounter.pk)
     if request.method != "POST":
         accessed.send(type(patient), instance=patient)
@@ -228,14 +253,16 @@ def evolution_create(request, encounter_id):
         evolution = form.save(commit=False)
         evolution.encounter = encounter
         evolution.author = request.user
-        evolution.save()
-        emit_clinical_event(
-            event="evolution.created",
-            patient_id=encounter.patient_id,
-            encounter_id=encounter.pk,
-            object_id=evolution.pk,
-        )
-        messages.success(request, "Evolução clínica registrada com sucesso.")
+        evolution.operation_key = form.cleaned_data["operation_key"]
+        evolution, created = _save_once(evolution, encounter=encounter, author=request.user)
+        if created:
+            emit_clinical_event(
+                event="evolution.created",
+                patient_id=encounter.patient_id,
+                encounter_id=encounter.pk,
+                object_id=evolution.pk,
+            )
+            messages.success(request, "Evolução clínica registrada com sucesso.")
         return redirect("pep:evolution_detail", pk=evolution.pk)
     if request.method != "POST":
         accessed.send(type(encounter), instance=encounter)
@@ -276,21 +303,26 @@ def evolution_amendment_create(request, pk):
         raise PermissionDenied
     form = ClinicalEvolutionAmendmentForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            evolution = ClinicalEvolution.objects.create(
+        evolution, created = _save_once(
+            ClinicalEvolution(
                 encounter=original.encounter,
                 author=request.user,
                 amendment_of=original,
                 amendment_reason=form.cleaned_data["amendment_reason"],
                 content=form.cleaned_data["content"],
-            )
+                operation_key=form.cleaned_data["operation_key"],
+            ),
+            amendment_of=original,
+            author=request.user,
+        )
+        if created:
             emit_clinical_event(
                 event="evolution.amended",
                 patient_id=original.encounter.patient_id,
                 encounter_id=original.encounter_id,
                 object_id=evolution.pk,
             )
-        messages.success(request, "Adendo registrado sem alterar a evolução original.")
+            messages.success(request, "Adendo registrado sem alterar a evolução original.")
         return redirect("pep:evolution_detail", pk=evolution.pk)
     if request.method != "POST":
         accessed.send(type(original), instance=original)
@@ -313,7 +345,7 @@ def problem_list(request, patient_id):
     patient = get_object_or_404(accessible_patients(request.user), pk=patient_id)
     current = patient.problems.filter(superseded_by__isnull=True)
     revising = request.POST.get("revisar") or request.GET.get("revisar")
-    supersedes = get_object_or_404(current, pk=revising) if revising else None
+    supersedes = get_object_or_404(current, pk=uuid_or_404(revising)) if revising else None
     form = ProblemForm(
         request.POST if request.method == "POST" else None,
         instance=ProblemListEntry(patient=patient, author=request.user, supersedes=supersedes),

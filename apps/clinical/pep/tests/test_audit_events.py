@@ -108,7 +108,7 @@ class ClinicalEventServiceTests(TestCase):
             patch("apps.clinical.events.get_channel_layer", return_value=layer),
             patch(
                 "apps.clinical.events.transaction.on_commit",
-                side_effect=lambda callback: callback(),
+                side_effect=lambda callback, **_: callback(),
             ),
         ):
             emit_clinical_event(

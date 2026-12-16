@@ -1,6 +1,5 @@
 from datetime import timedelta
 from decimal import Decimal
-from unittest.mock import patch
 
 from auditlog.models import LogEntry
 from django.contrib.auth.models import Permission
@@ -129,11 +128,10 @@ class PrescriptionAuditActorTests(TestCase):
             LogEntry.Action.CREATE,
         )
 
-        with patch("apps.clinical.prescription.services.emit_prescription_event"):
-            submitted = submit_medication_request(
-                request_id=request.pk,
-                actor=self.prescriber,
-            )
+        submitted = submit_medication_request(
+            request_id=request.pk,
+            actor=self.prescriber,
+        )
         self.assertEqual(submitted.status, MedicationRequest.Status.SUBMITTED)
         self.assert_action_actor(
             MedicationRequest,
@@ -162,9 +160,8 @@ class PrescriptionAuditActorTests(TestCase):
         self._assert_next_direct_write_is_unattributed("RX-AUDIT-SCOPE-ITEM-DELETE")
 
         self._add_item(request, sequence=1)
-        with patch("apps.clinical.prescription.services.emit_prescription_event"):
-            submit_medication_request(
-                request_id=request.pk,
-                actor=self.prescriber,
-            )
+        submit_medication_request(
+            request_id=request.pk,
+            actor=self.prescriber,
+        )
         self._assert_next_direct_write_is_unattributed("RX-AUDIT-SCOPE-SUBMIT")

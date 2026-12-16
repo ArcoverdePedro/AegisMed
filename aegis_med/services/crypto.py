@@ -20,7 +20,7 @@ def decode_key(raw: str, name: str) -> bytes:
         raise CryptoConfigurationError(f"{name} nao configurada.")
     try:
         key = base64.urlsafe_b64decode(raw.encode())
-    except Exception as exc:
+    except ValueError as exc:  # binascii.Error e UnicodeError herdam de ValueError
         raise CryptoConfigurationError(f"{name} deve estar em base64 URL-safe.") from exc
     if len(key) != KEY_SIZE:
         raise CryptoConfigurationError(f"{name} deve representar exatamente 32 bytes.")

@@ -46,3 +46,23 @@ class WebSurfaceTests(TestCase):
         self.assertEqual(self.client.get(reverse("health_live")).status_code, 200)
         self.assertEqual(self.client.get(reverse("health_ready")).status_code, 200)
         self.assertEqual(self.client.get(reverse("login")).status_code, 301)
+
+    @override_settings(STORAGES=TEST_STORAGES)
+    def test_only_admin_creates_login_accounts(self):
+        self.client.force_login(make_user("recepcao", role="FUNC"))
+        data = {
+            "username": "novo-login",
+            "email": "novo@example.com",
+            "telefone": "(85) 99999-0000",
+            "nivel_permissao": "FUNC",
+            "password1": "StrongTestPass123!",
+            "password2": "StrongTestPass123!",
+        }
+
+        self.assertEqual(self.client.post(reverse("cadastro"), data).status_code, 403)
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.post(reverse("cadastro"), data).status_code, 302)
+        self.assertEqual(
+            type(self.admin).objects.get(username="novo-login").nivel_permissao, "FUNC"
+        )

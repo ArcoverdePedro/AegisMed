@@ -169,11 +169,9 @@
                         <div class="navbar-dropdown is-right">
                             <a href="{% url 'user' %}" class="navbar-item">{% icon 'user' %} Meu perfil</a>
                             <a href="{% url 'security_settings' %}" class="navbar-item">{% icon 'lock' %} Segurança</a>
-                            {% if not user.is_client %}
-                                <a href="{% url 'cadastro' %}" class="navbar-item">{% icon 'user-plus' %} Cadastrar usuário</a>
-                            {% endif %}
                             {% if user.is_admin %}
-                                <a href="/aegis-admin/" class="navbar-item">{% icon 'settings' %} Administração</a>
+                                <a href="{% url 'cadastro' %}" class="navbar-item">{% icon 'user-plus' %} Cadastrar usuário</a>
+                                <a href="{% url 'admin:index' %}" class="navbar-item">{% icon 'settings' %} Administração</a>
                                 <a href="{% url 'scheduling:call_panel_account' %}" class="navbar-item">{% icon 'monitor' %} Senha do expositor</a>
                             {% endif %}
                             <hr class="navbar-divider">

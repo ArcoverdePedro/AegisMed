@@ -13,54 +13,9 @@ PHONE_INPUT_ATTRS = {
     "placeholder": "(00) 00000-0000",
 }
 
-class PhoneUserCreationMixin:
-    def clean_username(self):
-        username = super().clean_username()
-        if username.lower() == CALL_PANEL_USERNAME:
-            raise forms.ValidationError("Nome reservado para a conta do painel de chamada.")
-        return username
+class FormUserADM(UserCreationForm):
+    """Cadastro de usuario pelo administrador; ADM vira superusuario do Django."""
 
-    def clean_telefone(self):
-        telefone = clear_strings(self.cleaned_data.get("telefone"))
-        if not (10 <= len(telefone) <= 11):
-            raise forms.ValidationError("Telefone invalido (DDD + 8 ou 9 digitos).")
-        return telefone
-
-
-class FirstUserForm(PhoneUserCreationMixin, UserCreationForm):
-    email = forms.EmailField(label="Email", max_length=300, required=True)
-    telefone = forms.CharField(
-        label="Telefone",
-        max_length=15,
-        required=True,
-        widget=forms.TextInput(attrs=PHONE_INPUT_ATTRS),
-    )
-
-    class Meta(UserCreationForm.Meta):
-        model = CustomUser
-        fields = (
-            "first_name",
-            "last_name",
-            "username",
-            "email",
-            "telefone",
-            "password1",
-            "password2",
-        )
-
-    def save(self, commit=True):
-        user = super().save(commit=False)
-        user.email = self.cleaned_data["email"]
-        user.telefone = self.cleaned_data["telefone"]
-        user.is_staff = True
-        user.is_superuser = True
-        user.nivel_permissao = "ADM"
-        if commit:
-            user.save()
-        return user
-
-
-class FormUserADM(PhoneUserCreationMixin, UserCreationForm):
     email = forms.EmailField(label="Email", max_length=300, required=True)
     telefone = forms.CharField(
         label="Telefone",
@@ -87,47 +42,36 @@ class FormUserADM(PhoneUserCreationMixin, UserCreationForm):
             "password2",
         )
 
-    def save(self, commit=True):
-        user = super().save(commit=False)
-        user.email = self.cleaned_data["email"]
-        user.telefone = self.cleaned_data["telefone"]
-        user.nivel_permissao = self.cleaned_data["nivel_permissao"]
-        user.is_staff = user.nivel_permissao == "ADM"
-        user.is_superuser = user.nivel_permissao == "ADM"
-        if commit:
-            user.save()
-        return user
+    def clean_username(self):
+        username = super().clean_username()
+        if username.lower() == CALL_PANEL_USERNAME:
+            raise forms.ValidationError("Nome reservado para a conta do painel de chamada.")
+        return username
 
-
-class ClienteForm(PhoneUserCreationMixin, UserCreationForm):
-    email = forms.EmailField(label="Email", max_length=300, required=True)
-    telefone = forms.CharField(
-        label="Telefone",
-        max_length=15,
-        required=True,
-        widget=forms.TextInput(attrs=PHONE_INPUT_ATTRS),
-    )
-
-    class Meta(UserCreationForm.Meta):
-        model = CustomUser
-        fields = (
-            "first_name",
-            "last_name",
-            "username",
-            "email",
-            "telefone",
-            "password1",
-            "password2",
-        )
+    def clean_telefone(self):
+        telefone = clear_strings(self.cleaned_data.get("telefone"))
+        if not (10 <= len(telefone) <= 11):
+            raise forms.ValidationError("Telefone invalido (DDD + 8 ou 9 digitos).")
+        return telefone
 
     def save(self, commit=True):
         user = super().save(commit=False)
         user.email = self.cleaned_data["email"]
         user.telefone = self.cleaned_data["telefone"]
-        user.nivel_permissao = "CLI"
+        user.nivel_permissao = self.cleaned_data.get("nivel_permissao", "ADM")
+        user.is_staff = user.is_superuser = user.nivel_permissao == "ADM"
         if commit:
             user.save()
         return user
+
+
+class FirstUserForm(FormUserADM):
+    """Primeiro acesso da instalacao: sempre administrador."""
+
+    nivel_permissao = None
+
+    class Meta(FormUserADM.Meta):
+        fields = tuple(f for f in FormUserADM.Meta.fields if f != "nivel_permissao")
 
 
 class TOTPCodeForm(forms.Form):

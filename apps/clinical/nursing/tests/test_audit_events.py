@@ -1,12 +1,8 @@
-import re
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
-from pathlib import Path
-from unittest.mock import patch
 
 from auditlog.models import LogEntry
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
@@ -25,12 +21,6 @@ from apps.clinical.prescription.models import (
     StockItem,
 )
 
-from ..events import (
-    NURSING_EVENT_GROUP,
-    NURSING_EVENT_TYPES,
-    emit_medication_administered_event,
-    emit_vitals_recorded_event,
-)
 from ..models import MedicationAdministration, VitalSignsRecord
 from ..services import administer_medication, record_vital_signs
 
@@ -40,107 +30,6 @@ TEST_STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
-
-
-class _RecordingChannelLayer:
-    def __init__(self):
-        self.calls = []
-
-    async def group_send(self, group, payload):
-        self.calls.append((group, payload))
-
-
-class NursingEventContractTests(TestCase):
-    def _capture(self, callback):
-        layer = _RecordingChannelLayer()
-        with (
-            patch("apps.clinical.events.get_channel_layer", return_value=layer),
-            patch(
-                "apps.clinical.events.transaction.on_commit",
-                side_effect=lambda fn: fn(),
-            ),
-        ):
-            callback()
-        self.assertEqual(len(layer.calls), 1)
-        return layer.calls[0]
-
-    def test_vitals_event_contains_only_contract_fields(self):
-        record_id = uuid.uuid4()
-        encounter_id = uuid.uuid4()
-        replaces_id = uuid.uuid4()
-
-        group, payload = self._capture(
-            lambda: emit_vitals_recorded_event(
-                record_id=record_id,
-                encounter_id=encounter_id,
-                origin=VitalSignsRecord.Origin.OFFLINE_SYNC,
-                replaces_id=replaces_id,
-            )
-        )
-
-        self.assertEqual(group, NURSING_EVENT_GROUP)
-        self.assertEqual(
-            set(payload),
-            {
-                "type",
-                "event_id",
-                "event_type",
-                "occurred_at",
-                "vital_signs_record_id",
-                "encounter_id",
-                "origin",
-                "replaces_id",
-            },
-        )
-        self.assertEqual(payload["event_type"], "nursing.vitals.recorded")
-        self.assertEqual(payload["vital_signs_record_id"], str(record_id))
-        self.assertEqual(payload["encounter_id"], str(encounter_id))
-        self.assertEqual(payload["origin"], VitalSignsRecord.Origin.OFFLINE_SYNC)
-        self.assertEqual(payload["replaces_id"], str(replaces_id))
-
-    def test_medication_event_contains_only_contract_fields(self):
-        administration_id = uuid.uuid4()
-        dispense_item_id = uuid.uuid4()
-        encounter_id = uuid.uuid4()
-
-        group, payload = self._capture(
-            lambda: emit_medication_administered_event(
-                administration_id=administration_id,
-                dispense_item_id=dispense_item_id,
-                encounter_id=encounter_id,
-            )
-        )
-
-        self.assertEqual(group, NURSING_EVENT_GROUP)
-        self.assertEqual(
-            set(payload),
-            {
-                "type",
-                "event_id",
-                "event_type",
-                "occurred_at",
-                "administration_id",
-                "dispense_item_id",
-                "encounter_id",
-            },
-        )
-        self.assertEqual(payload["event_type"], "nursing.medication.administered")
-        self.assertEqual(payload["administration_id"], str(administration_id))
-        self.assertEqual(payload["dispense_item_id"], str(dispense_item_id))
-        self.assertEqual(payload["encounter_id"], str(encounter_id))
-
-    def test_asyncapi_event_names_match_runtime_allowlist(self):
-        contract_path = (
-            Path(settings.BASE_DIR)
-            / "specs"
-            / "004-enfermagem"
-            / "contracts"
-            / "events.asyncapi.yaml"
-        )
-        body = contract_path.read_text(encoding="utf-8")
-        documented_names = set(re.findall(r"^\s+name:\s+([a-z.]+)\s*$", body, flags=re.MULTILINE))
-
-        self.assertEqual(documented_names, NURSING_EVENT_TYPES)
 
 
 class NursingMutationAuditEventTests(TestCase):
@@ -217,34 +106,27 @@ class NursingMutationAuditEventTests(TestCase):
             quantity=Decimal("2"),
         )
 
-    def test_vitals_create_is_attributed_and_retry_emits_once(self):
+    def test_vitals_create_is_attributed_and_retry_returns_same_record(self):
         operation_key = uuid.uuid4()
         data = {
             "recorded_at": timezone.now().replace(microsecond=0) - timedelta(minutes=5),
             "heart_rate_bpm": 72,
         }
 
-        with patch("apps.clinical.nursing.services.emit_vitals_recorded_event") as emit:
-            first = record_vital_signs(
-                encounter=self.encounter,
-                actor=self.nurse,
-                data=data,
-                idempotency_key=operation_key,
-            )
-            second = record_vital_signs(
-                encounter=self.encounter,
-                actor=self.nurse,
-                data=data,
-                idempotency_key=operation_key,
-            )
+        first = record_vital_signs(
+            encounter=self.encounter,
+            actor=self.nurse,
+            data=data,
+            idempotency_key=operation_key,
+        )
+        second = record_vital_signs(
+            encounter=self.encounter,
+            actor=self.nurse,
+            data=data,
+            idempotency_key=operation_key,
+        )
 
         self.assertEqual(first.pk, second.pk)
-        emit.assert_called_once_with(
-            record_id=first.pk,
-            encounter_id=self.encounter.pk,
-            origin=VitalSignsRecord.Origin.ONLINE,
-            replaces_id=None,
-        )
         entry = LogEntry.objects.get(
             content_type=ContentType.objects.get_for_model(VitalSignsRecord),
             object_pk=str(first.pk),
@@ -263,7 +145,7 @@ class NursingMutationAuditEventTests(TestCase):
             }.intersection(entry.changes or {})
         )
 
-    def test_administration_create_is_attributed_and_retry_emits_once(self):
+    def test_administration_create_is_attributed_and_retry_returns_same_record(self):
         operation_key = uuid.uuid4()
         data = {
             "administered_at": timezone.now().replace(microsecond=0) - timedelta(minutes=2),
@@ -271,26 +153,20 @@ class NursingMutationAuditEventTests(TestCase):
             "administered_dose_unit": "mL",
         }
 
-        with patch("apps.clinical.nursing.services.emit_medication_administered_event") as emit:
-            first = administer_medication(
-                dispense_item_id=self.dispense_item.pk,
-                actor=self.nurse,
-                data=data,
-                operation_key=operation_key,
-            )
-            second = administer_medication(
-                dispense_item_id=self.dispense_item.pk,
-                actor=self.nurse,
-                data=data,
-                operation_key=operation_key,
-            )
+        first = administer_medication(
+            dispense_item_id=self.dispense_item.pk,
+            actor=self.nurse,
+            data=data,
+            operation_key=operation_key,
+        )
+        second = administer_medication(
+            dispense_item_id=self.dispense_item.pk,
+            actor=self.nurse,
+            data=data,
+            operation_key=operation_key,
+        )
 
         self.assertEqual(first.pk, second.pk)
-        emit.assert_called_once_with(
-            administration_id=first.pk,
-            dispense_item_id=self.dispense_item.pk,
-            encounter_id=self.encounter.pk,
-        )
         entry = LogEntry.objects.get(
             content_type=ContentType.objects.get_for_model(MedicationAdministration),
             object_pk=str(first.pk),
