@@ -125,6 +125,7 @@ def create_lot(
     initial_quantity=Decimal("0"),
     active=True,
     operation_key=None,
+    reason="Entrada inicial do lote",
 ):
     _require_stock_management(actor)
     stock_item = (
@@ -156,10 +157,52 @@ def create_lot(
             movement_type=StockMovement.Type.RECEIPT,
             quantity_delta=initial_quantity,
             operation_key=operation_key or uuid.uuid4(),
-            reason="Entrada inicial do lote",
+            reason=reason,
         )
         lot.refresh_from_db()
     return lot
+
+
+@transaction.atomic
+def register_lot_receipt(
+    *,
+    actor,
+    drug_id,
+    storage_location,
+    lot_number,
+    expires_on,
+    quantity,
+    entry_document,
+    operation_key,
+):
+    """Entrada de lote novo recebido da CAF/almoxarifado, com estoque criado sob demanda."""
+    _require_stock_management(actor)
+    # Serializa entradas do mesmo medicamento: o reenvio do formulário vê a entrada anterior.
+    Drug.objects.select_for_update().get(pk=drug_id)
+    previous = (
+        StockMovement.objects.select_related("lot")
+        .filter(operation_key=operation_key, movement_type=StockMovement.Type.RECEIPT)
+        .first()
+    )
+    if previous:
+        return previous.lot
+
+    storage_location = " ".join(storage_location.split())
+    lot_number = lot_number.strip()
+    stock_item = StockItem.objects.filter(
+        drug_id=drug_id, storage_location=storage_location
+    ).first() or create_stock_item(actor=actor, drug_id=drug_id, storage_location=storage_location)
+    if Lot.objects.filter(stock_item=stock_item, lot_number=lot_number).exists():
+        raise StockStateError("Lote já cadastrado neste local de armazenamento.")
+    return create_lot(
+        actor=actor,
+        stock_item_id=stock_item.pk,
+        lot_number=lot_number,
+        expires_on=expires_on,
+        initial_quantity=quantity,
+        operation_key=operation_key,
+        reason=f"Entrada do lote — documento {' '.join(entry_document.split())}",
+    )
 
 
 @transaction.atomic

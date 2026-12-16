@@ -98,6 +98,7 @@ Para corrigir contato, endereço ou dados SUS depois: abra o paciente → **Atua
 1. **Clínico → Prescrições**: abra as prescrições submetidas e use **Validar**. O sistema mostra a revisão de segurança; quando faltam dados ou referências aprovadas, ela aparece como **não avaliável**, e a decisão é do farmacêutico.
 2. **Dispensar:** escolha o **lote** e a quantidade. O estoque por lote é baixado e a dispensação fica registrada (repetir o envio não duplica).
 3. **Catálogo de medicamentos** e **Estoque da farmácia** ficam no mesmo módulo, para quem tem permissão.
+4. **Entrada de lote:** em **Estoque da farmácia → Registrar entrada de lote**, informe medicamento, local de armazenamento, número do lote, validade, quantidade recebida e o documento de entrada (nota fiscal ou guia de remessa da CAF/almoxarifado). Lote vencido ou já cadastrado no mesmo local é recusado, e repetir o envio não duplica o saldo. Exige a permissão de gestão do estoque farmacêutico.
 
 ## 7. Enfermagem
 

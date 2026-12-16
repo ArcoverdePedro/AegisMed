@@ -1,7 +1,9 @@
 import uuid
+from decimal import Decimal
 
 from django import forms
 from django.forms import formset_factory
+from django.utils import timezone
 
 from apps.clinical.pep.models import Encounter
 from apps.clinical.pep.permissions import accessible_patients
@@ -178,6 +180,49 @@ class MedicationDispenseHeaderForm(forms.Form):
         super().__init__(*args, **kwargs)
         if not self.is_bound:
             self.initial.setdefault("operation_key", uuid.uuid4())
+
+
+class LotReceiptForm(forms.Form):
+    operation_key = forms.UUIDField(widget=forms.HiddenInput())
+    drug = forms.ModelChoiceField(queryset=Drug.objects.none(), label="Medicamento")
+    storage_location = forms.CharField(
+        max_length=160,
+        label="Local de armazenamento",
+        help_text="Ex.: Farmácia central, Farmácia satélite da UTI.",
+        widget=forms.TextInput(attrs={"list": "storage-locations", "autocomplete": "off"}),
+    )
+    lot_number = forms.CharField(max_length=120, label="Número do lote")
+    expires_on = forms.DateField(
+        label="Validade",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+    quantity = forms.DecimalField(
+        min_value=Decimal("0.0001"),
+        max_digits=14,
+        decimal_places=4,
+        label="Quantidade recebida",
+        help_text="Na unidade de dispensação do medicamento.",
+    )
+    entry_document = forms.CharField(
+        max_length=80,
+        label="Documento de entrada",
+        help_text="Nota fiscal ou guia de remessa da CAF/almoxarifado.",
+    )
+    confirm = forms.BooleanField(label="Confirmo a conferência física do lote recebido")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.initial.setdefault("operation_key", uuid.uuid4())
+        self.fields["drug"].queryset = Drug.objects.filter(active=True).order_by("name")
+        self.fields["drug"].label_from_instance = _drug_label
+        _make_fields_responsive(self)
+
+    def clean_expires_on(self):
+        expires_on = self.cleaned_data["expires_on"]
+        if expires_on < timezone.localdate():
+            raise forms.ValidationError("Lote vencido não pode entrar no estoque.")
+        return expires_on
 
 
 class MedicationDispenseItemForm(forms.Form):

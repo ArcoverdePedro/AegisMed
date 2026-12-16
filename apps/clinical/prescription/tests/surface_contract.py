@@ -11,6 +11,7 @@ RX_GET_SURFACE_NAMES = frozenset(
         "drug_create",
         "drug_update",
         "pharmacy_stock",
+        "lot_receive",
     }
 )
 

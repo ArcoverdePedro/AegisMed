@@ -1,0 +1,42 @@
+{% extends 'navbar/navbar.html' %}
+
+{% block title %}Entrada de lote - AegisMed{% endblock %}
+
+{% block page_content %}
+<section class="section pt-4">
+    <div class="container is-fluid">
+        <p class="heading">Prescrição e Farmácia</p>
+        <h1 class="title is-3">Entrada de lote na farmácia</h1>
+        <p class="muted mb-5">Registre o lote recebido da CAF ou do almoxarifado conforme o documento de entrada. O saldo entra por movimento de estoque auditado; lotes vencidos são recusados.</p>
+
+        <form method="post" class="box aegis-card" novalidate>
+            {% csrf_token %}
+            {{ form.operation_key }}
+            {% if form.non_field_errors %}<div class="notification is-danger is-light">{{ form.non_field_errors }}</div>{% endif %}
+
+            {% for field in form.visible_fields %}
+                {% if field.name != 'confirm' %}
+                <div class="field">
+                    <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    <div class="control">{% if field.name == 'drug' %}<div class="select is-fullwidth">{{ field }}</div>{% else %}{{ field }}{% endif %}</div>
+                    {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+                    {% if field.errors %}<p class="help is-danger">{{ field.errors|striptags }}</p>{% endif %}
+                </div>
+                {% endif %}
+            {% endfor %}
+            <datalist id="storage-locations">
+                {% for location in storage_locations %}<option value="{{ location }}">{% endfor %}
+            </datalist>
+
+            <div class="field">
+                <label class="checkbox" for="{{ form.confirm.id_for_label }}">{{ form.confirm }} {{ form.confirm.label }}</label>
+                {% if form.confirm.errors %}<p class="help is-danger">{{ form.confirm.errors|striptags }}</p>{% endif %}
+            </div>
+            <div class="buttons mt-5">
+                <button class="button is-primary" type="submit">Registrar entrada</button>
+                <a class="button" href="{% url 'prescription:pharmacy_stock' %}">Voltar</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

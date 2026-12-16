@@ -8,6 +8,7 @@ from .views import (
     dispense_create,
     dispense_detail,
     dispense_list,
+    lot_receive,
     prescription_cancel,
     prescription_create,
     prescription_detail,
@@ -36,4 +37,5 @@ urlpatterns = [
         name="drug_update",
     ),
     path("estoque-farmacia/", PharmacyStockView.as_view(), name="pharmacy_stock"),
+    path("estoque-farmacia/lotes/novo/", lot_receive, name="lot_receive"),
 ]

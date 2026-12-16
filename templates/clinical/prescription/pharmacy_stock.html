@@ -5,10 +5,19 @@
 {% block page_content %}
 <section class="section pt-4">
     <div class="container is-fluid">
-        <div class="mb-5">
-            <p class="heading">Prescrição e Farmácia</p>
-            <h1 class="title is-3 mb-1">Estoque farmacêutico</h1>
-            <p class="muted">Saldo operacional por medicamento, localização, lote e validade.</p>
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <p class="heading">Prescrição e Farmácia</p>
+                    <h1 class="title is-3 mb-1">Estoque farmacêutico</h1>
+                    <p class="muted">Saldo operacional por medicamento, localização, lote e validade.</p>
+                </div>
+            </div>
+            {% if can_manage_stock %}
+                <div class="level-right">
+                    <a class="button is-primary" href="{% url 'prescription:lot_receive' %}">Registrar entrada de lote</a>
+                </div>
+            {% endif %}
         </div>
 
         {% if can_manage_stock %}

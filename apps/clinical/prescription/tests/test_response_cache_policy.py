@@ -44,6 +44,7 @@ class PrescriptionResponseCachePolicyTests(TestCase):
             "view_drug",
             "manage_drug_catalog",
             "view_pharmacy_stock",
+            "manage_pharmacy_stock",
         )
         self.patient = Patient.objects.create(
             identifier_type=Patient.IdentifierType.OTHER,
@@ -163,6 +164,7 @@ class PrescriptionResponseCachePolicyTests(TestCase):
                 kwargs={"pk": self.drug.pk},
             ),
             "pharmacy_stock": reverse("prescription:pharmacy_stock"),
+            "lot_receive": reverse("prescription:lot_receive"),
         }
         self.assertEqual(set(routes), RX_GET_SURFACE_NAMES)
 

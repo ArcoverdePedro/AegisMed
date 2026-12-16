@@ -22,6 +22,7 @@ from .catalog_services import CatalogStateError, create_drug, update_drug
 from .dispense_services import DispenseStateError, dispense_medication
 from .forms import (
     DrugForm,
+    LotReceiptForm,
     MedicationDispenseHeaderForm,
     MedicationDispenseItemFormSet,
     MedicationRequestCancelForm,
@@ -65,6 +66,7 @@ from .services import (
     submit_medication_request,
     validate_medication_request,
 )
+from .stock_services import StockStateError, register_lot_receipt
 
 
 def _submitted_formset_forms(formset):
@@ -206,6 +208,49 @@ class PharmacyStockView(LoginRequiredMixin, ListView):
                 lot.is_expired = lot.expires_on < today
         context["can_manage_stock"] = can_manage_stock(self.request.user)
         return context
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def lot_receive(request):
+    if not can_manage_stock(request.user):
+        raise PermissionDenied
+
+    form = LotReceiptForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            data = form.cleaned_data
+            lot = register_lot_receipt(
+                actor=request.user,
+                drug_id=data["drug"].pk,
+                storage_location=data["storage_location"],
+                lot_number=data["lot_number"],
+                expires_on=data["expires_on"],
+                quantity=data["quantity"],
+                entry_document=data["entry_document"],
+                operation_key=data["operation_key"],
+            )
+        except StockStateError as exc:
+            form.add_error(None, str(exc))
+        except ValidationError as exc:
+            form.add_error(None, exc.messages)
+        else:
+            messages.success(
+                request,
+                f"Lote {lot.lot_number} registrado com {lot.quantity_available} unidade(s).",
+            )
+            return redirect("prescription:pharmacy_stock")
+
+    locations = (
+        StockItem.objects.order_by("storage_location")
+        .values_list("storage_location", flat=True)
+        .distinct()
+    )
+    return render(
+        request,
+        "clinical/prescription/lot_receive.html",
+        {"form": form, "storage_locations": locations},
+    )
 
 
 @login_required
